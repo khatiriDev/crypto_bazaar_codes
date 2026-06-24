@@ -1,0 +1,13 @@
+# Ignore Flutter build artifacts
+crypto_bazaar/build/
+crypto_bazaar/.dart_tool/
+crypto_bazaar/.packages
+crypto_bazaar/.pub-cache
+crypto_bazaar/.pub/
+
+# Ignore sensitive files
+crypto_bazaar/.env
+
+# Custom output folder (optional: if you want to keep APKs locally but not on git, 
+# uncomment the line below. But you asked to upload them, so we leave it.)
+# apk/*.apk
