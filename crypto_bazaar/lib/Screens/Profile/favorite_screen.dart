@@ -166,7 +166,12 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
         box[index].delete();
       },
       onTap: () {
-        int pageIndex = box[index].infoIndex;
+        int pageIndex =
+            cryptoList?.indexWhere(
+              (c) => c.name == box[index].name && c.symbol == box[index].symbol,
+            ) ??
+            -1;
+        if (pageIndex == -1) return;
         Navigator.push(
           context,
           MaterialPageRoute(

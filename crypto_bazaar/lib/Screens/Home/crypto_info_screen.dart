@@ -1,12 +1,11 @@
 import 'package:crypto_bazaar/Data/Constant/snackbar.dart';
 import 'package:crypto_bazaar/Data/Model/crypto.dart';
 import 'package:crypto_bazaar/favorite.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
+import 'package:crypto_bazaar/Screens/Home/price_chart.dart';
 import '../../Data/Constant/constant.dart';
 
 class CryptoInfoScreen extends StatefulWidget {
@@ -63,7 +62,7 @@ class _CryptoInfoScreenState extends State<CryptoInfoScreen> {
           padding: EdgeInsets.only(bottom: (1.sh / 3) - (1.sh / 4.1)),
           child: InkWell(
             onTap: () {
-              if (favoriteBox.containsKey(index!)) {
+              if (favoriteBox.containsKey(currentCrypto.id)) {
                 snackBar(
                   context,
                   "این کریپتو قبلا در لیست علاقه مندی شما قرار دارد",
@@ -72,7 +71,7 @@ class _CryptoInfoScreenState extends State<CryptoInfoScreen> {
                 );
               } else {
                 favoriteBox.put(
-                  index!,
+                  currentCrypto.id,
                   Favorite(
                     name: currentCrypto.name,
                     symbol: currentCrypto.symbol,
@@ -139,9 +138,8 @@ class _CryptoInfoScreenState extends State<CryptoInfoScreen> {
           ),
         ),
         backgroundColor: dark ? blackColor : whiteColor,
-        body: Padding(
-          // استفاده از 1.sw برای عرض کل صفحه
-          padding: EdgeInsets.symmetric(horizontal: 1.sw / 16),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(1.sw / 16, 0, 1.sw / 16, 160.h),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
@@ -182,6 +180,8 @@ class _CryptoInfoScreenState extends State<CryptoInfoScreen> {
                       ],
                     ),
                     SizedBox(height: 35.h),
+                    PriceChart(id: currentCrypto.id),
+                    SizedBox(height: 20.h),
                     getMainBody(
                       'قیمت به دلار آمریکا :',
                       formatPrice(currentCrypto.priceUsd),
@@ -292,15 +292,5 @@ class _CryptoInfoScreenState extends State<CryptoInfoScreen> {
     return crypto.changePercent24hr >= 0
         ? Icon(Icons.trending_up, color: greenColor, size: 20.sp)
         : Icon(Icons.trending_down, color: redColor, size: 20.sp);
-  }
-
-  Future<List<Crypto>> getData() async {
-    var response = await Dio().get(
-      'https://rest.coincap.io/v3/assets?apiKey=a4aed3c14f2a2aab10de23318231794e7580c2d2a57ae68b30db998b0157cbb6',
-    );
-    List<Crypto> cryptoList = response.data['data']
-        .map<Crypto>((jsonMapObject) => Crypto.fromMapJson(jsonMapObject))
-        .toList();
-    return cryptoList;
   }
 }

@@ -3,8 +3,7 @@
 import 'package:crypto_bazaar/Data/Constant/constant.dart';
 import 'package:crypto_bazaar/Data/Model/crypto.dart';
 import 'package:crypto_bazaar/Screens/Main/main_screen.dart';
-import 'package:dio/dio.dart';
-
+import 'package:crypto_bazaar/Data/Service/crypto_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -81,12 +80,8 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> getData() async {
     try {
-      var response = await Dio().get(
-        'https://rest.coincap.io/v3/assets?apiKey=a4aed3c14f2a2aab10de23318231794e7580c2d2a57ae68b30db998b0157cbb6',
-      );
-      List<Crypto> cryptoList = response.data['data']
-          .map<Crypto>((jsonMapObject) => Crypto.fromMapJson(jsonMapObject))
-          .toList();
+      List<Crypto> cryptoList = await CryptoService.getAssets();
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -94,9 +89,10 @@ class _SplashScreenState extends State<SplashScreen> {
         ),
       );
     } catch (e) {
+      debugPrint(e.toString());
+      if (!mounted) return;
       setState(() {
-        debugPrint(e.toString());
-        empty = 'خطا در برقراری ارتباط با سرور';
+        empty = networkError;
       });
     }
   }

@@ -4,8 +4,9 @@ import 'package:crypto_bazaar/Screens/Profile/profile_screen.dart';
 import 'package:crypto_bazaar/Screens/Search/search_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart'; // اضافه شدن پکیج
-
+import 'package:crypto_bazaar/Screens/Converter/converter_screen.dart';
 import '../../Data/Constant/constant.dart';
+import 'package:crypto_bazaar/Data/Service/crypto_service.dart';
 
 class MainScreen extends StatefulWidget {
   MainScreen({super.key, this.cryptoList});
@@ -16,27 +17,23 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  List<Crypto>? cryptoList;
   @override
   void initState() {
     super.initState();
-    cryptoList = widget.cryptoList;
+    CryptoService.cryptoList.value = widget.cryptoList ?? [];
   }
 
   int selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (selectedIndex == 0) {
-          return true;
-        } else {
-          setState(() {
-            selectedIndex = 0;
-          });
-          return false;
-        }
+    return PopScope(
+      canPop: selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        setState(() {
+          selectedIndex = 0;
+        });
       },
       child: Scaffold(
         bottomNavigationBar: Container(
@@ -75,27 +72,41 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 label: 'search',
               ),
+
+              BottomNavigationBarItem(
+                icon: Icon(
+                  Icons.currency_exchange,
+                  size: selectedIndex == 2 ? 25.h : 23.h,
+                  color: selectedIndex == 2 ? greenColor : greyColor,
+                ),
+                label: 'converter',
+              ),
               BottomNavigationBarItem(
                 icon: Image.asset(
                   imagePath[2],
-                  color: selectedIndex == 2 ? greenColor : greyColor,
-                  height: selectedIndex == 2 ? 25.h : 23.h,
+                  color: selectedIndex == 3 ? greenColor : greyColor,
+                  height: selectedIndex == 3 ? 25.h : 23.h,
                 ),
                 label: 'profile',
               ),
             ],
           ),
         ),
-        body: IndexedStack(index: selectedIndex, children: getLayout()),
+        body: ValueListenableBuilder<List<Crypto>>(
+          valueListenable: CryptoService.cryptoList,
+          builder: (context, list, _) =>
+              IndexedStack(index: selectedIndex, children: getLayout(list)),
+        ),
       ),
     );
   }
 
-  List<Widget> getLayout() {
+  List<Widget> getLayout(List<Crypto> list) {
     return <Widget>[
-      HomeScreen(cryptoList: cryptoList),
-      SearchScreen(cryptoList: cryptoList),
-      ProfileScreen(cryptoList: cryptoList),
+      HomeScreen(cryptoList: list),
+      SearchScreen(key: ValueKey(('search', list)), cryptoList: list),
+      ConverterScreen(key: ValueKey(('converter', list)), cryptoList: list),
+      ProfileScreen(key: ValueKey(('profile', list)), cryptoList: list),
     ];
   }
 }

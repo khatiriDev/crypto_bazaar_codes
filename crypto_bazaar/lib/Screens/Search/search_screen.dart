@@ -33,6 +33,7 @@ class _SearchScreenState extends State<SearchScreen> {
         appBar: AppBar(
           elevation: 0.1,
           backgroundColor: dark ? blackColor : whiteColor,
+          centerTitle: true,
           title: Padding(
             padding: EdgeInsets.symmetric(horizontal: 6.w),
             child: const Text(
@@ -96,7 +97,7 @@ class _SearchScreenState extends State<SearchScreen> {
         SizedBox(height: 10.h),
         ListView.builder(
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: 5,
+          itemCount: (cryptoList?.length ?? 0).clamp(0, 5),
           shrinkWrap: true,
           itemBuilder: (context, index) {
             return Directionality(
@@ -173,23 +174,6 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: EdgeInsets.symmetric(vertical: 6.h),
       child: Row(
         children: [
-          InkWell(
-            onTap: () => performSearch(controller.text),
-            child: Container(
-              width: 1.sh / 14,
-              height: 1.sh / 14,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(64.r),
-                color: greenColor,
-              ),
-              child: Icon(
-                CupertinoIcons.search,
-                size: 26.sp,
-                color: whiteColor,
-              ),
-            ),
-          ),
-          SizedBox(width: 4.w),
           Container(
             height: 1.sh / 14,
             width: 1.sw / 1.36,
@@ -218,6 +202,23 @@ class _SearchScreenState extends State<SearchScreen> {
                     vertical: 2.h,
                   ),
                 ),
+              ),
+            ),
+          ),
+          SizedBox(width: 4.w),
+          InkWell(
+            onTap: () => performSearch(controller.text),
+            child: Container(
+              width: 1.sh / 14,
+              height: 1.sh / 14,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(64.r),
+                color: greenColor,
+              ),
+              child: Icon(
+                CupertinoIcons.search,
+                size: 26.sp,
+                color: whiteColor,
               ),
             ),
           ),

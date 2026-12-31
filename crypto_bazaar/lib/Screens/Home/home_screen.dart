@@ -1,11 +1,22 @@
 import 'package:crypto_bazaar/Data/Model/crypto.dart';
 import 'package:crypto_bazaar/Screens/Home/crypto_info_screen.dart';
-import 'package:dio/dio.dart';
+import 'package:crypto_bazaar/Data/Service/crypto_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-
+import 'package:crypto_bazaar/Screens/Home/portfolio_screen.dart';
 import '../../Data/Constant/constant.dart';
+
+enum SortType {
+  rank('رتبه'),
+  priceHigh('گران‌ترین'),
+  priceLow('ارزان‌ترین'),
+  gainers('بیشترین رشد'),
+  losers('بیشترین ریزش');
+
+  const SortType(this.title);
+  final String title;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.cryptoList});
@@ -15,14 +26,37 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  List<Crypto>? cryptoList;
   final ScrollController _scrollController = ScrollController();
   bool isBottom = false;
+  SortType sortType = SortType.rank;
+  List<Crypto>? get cryptoList => widget.cryptoList;
+  bool hasError = false;
 
   @override
   void initState() {
-    cryptoList = widget.cryptoList ?? [];
     super.initState();
+    if (cryptoList == null || cryptoList!.isEmpty) refresh();
+  }
+
+  Future<void> refresh() async {
+    try {
+      await CryptoService.refresh();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => hasError = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('خطا در برقراری ارتباط با سرور'),
+          action: SnackBarAction(label: 'تلاش دوباره', onPressed: retry),
+        ),
+      );
+    }
+  }
+
+  void retry() {
+    if (!mounted) return;
+    setState(() => hasError = false);
+    refresh();
   }
 
   @override
@@ -53,8 +87,67 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  List<Crypto> getSortedList() {
+    List<Crypto> list = List.of(cryptoList ?? []);
+
+    switch (sortType) {
+      case SortType.rank:
+        list.sort((a, b) => a.rank.compareTo(b.rank));
+      case SortType.priceHigh:
+        list.sort((a, b) => b.priceUsd.compareTo(a.priceUsd));
+      case SortType.priceLow:
+        list.sort((a, b) => a.priceUsd.compareTo(b.priceUsd));
+      case SortType.gainers:
+        list = list.where((c) => c.changePercent24hr > 0).toList();
+        list.sort((a, b) => b.changePercent24hr.compareTo(a.changePercent24hr));
+      case SortType.losers:
+        list = list.where((c) => c.changePercent24hr < 0).toList();
+        list.sort((a, b) => a.changePercent24hr.compareTo(b.changePercent24hr));
+    }
+    return list;
+  }
+
+  void changeSort(SortType type) {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    setState(() {
+      sortType = type;
+      isBottom = false;
+    });
+  }
+
+  Widget getSortBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: 1.sw / 32, vertical: 4.h),
+      child: Row(
+        children: SortType.values.map((type) {
+          bool selected = type == sortType;
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4.w),
+            child: ChoiceChip(
+              label: Text(type.title),
+              selected: selected,
+              showCheckmark: false,
+              selectedColor: greenColor,
+              backgroundColor: dark ? blackColor : whiteColor,
+              side: const BorderSide(color: greenColor),
+              labelStyle: TextStyle(
+                color: selected ? (dark ? blackColor : whiteColor) : greenColor,
+                fontSize: 12.sp,
+              ),
+              onSelected: (_) => changeSort(type),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final List<Crypto> items = getSortedList();
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -70,6 +163,24 @@ class _HomeScreenState extends State<HomeScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
+          actions: [
+            IconButton(
+              icon: Icon(
+                CupertinoIcons.chart_pie_fill,
+                color: greenColor,
+                size: 24.sp,
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        PortfolioScreen(cryptoList: cryptoList ?? []),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         backgroundColor: dark ? blackColor : whiteColor,
         floatingActionButton: FloatingActionButton(
@@ -87,30 +198,40 @@ class _HomeScreenState extends State<HomeScreen> {
             size: 26.sp,
           ),
         ),
-        body: RefreshIndicator(
-          backgroundColor: dark ? blackColor : whiteColor,
-          color: greenColor,
-          onRefresh: () async {
-            List<Crypto> refreshData = await _getData();
-            setState(() {
-              cryptoList = refreshData;
-            });
-          },
-          child: cryptoList == null || cryptoList!.isEmpty
-              ? const Center(
-                  child: CircularProgressIndicator(color: greenColor),
-                )
-              : Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: cryptoList!.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      return getItem(cryptoList![index], index);
-                    },
-                  ),
-                ),
+        body: Column(
+          children: [
+            getSortBar(),
+            Expanded(
+              child: RefreshIndicator(
+                backgroundColor: dark ? blackColor : whiteColor,
+                color: greenColor,
+                onRefresh: refresh,
+                child: cryptoList == null || cryptoList!.isEmpty
+                    ? Center(
+                        child: hasError
+                            ? ElevatedButton(
+                                onPressed: retry,
+                                child: const Text('خطا در اتصال، تلاش دوباره'),
+                              )
+                            : const CircularProgressIndicator(
+                                color: greenColor,
+                              ),
+                      )
+                    : Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: items.length,
+                          itemBuilder: (BuildContext context, int index) {
+                            Crypto crypto = items[index];
+                            return getItem(crypto, cryptoList!.indexOf(crypto));
+                          },
+                        ),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -219,16 +340,6 @@ Icon getProfitAndLossIcon(Crypto crypto) {
   return crypto.changePercent24hr >= 0
       ? Icon(Icons.trending_up, color: greenColor, size: 22.sp)
       : Icon(Icons.trending_down, color: redColor, size: 22.sp);
-}
-
-Future<List<Crypto>> _getData() async {
-  var response = await Dio().get(
-    'https://rest.coincap.io/v3/assets?apiKey=a4aed3c14f2a2aab10de23318231794e7580c2d2a57ae68b30db998b0157cbb6',
-  );
-  List<Crypto> cryptoList = response.data['data']
-      .map<Crypto>((jsonMapObject) => Crypto.fromMapJson(jsonMapObject))
-      .toList();
-  return cryptoList;
 }
 
 Color borderColor(Crypto crypto) {
